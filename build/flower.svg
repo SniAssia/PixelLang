@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <rect x="0" y="0" width="100%" height="100%" fill="#0F172A"/>
+  <g transform="translate(300 300)">
+  <g transform="rotate(0)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(30)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(60)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(90)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(120)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(150)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(180)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(210)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(240)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(270)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(300)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(300 300)">
+  <g transform="rotate(330)">
+  <g transform="scale(1.2 1)">
+  <rect x="-15" y="-145" width="30" height="145" fill="#EC4899"/>
+  <circle cx="0" cy="-145" r="15" fill="#EC4899"/>
+  </g>
+  </g>
+  </g>
+  <circle cx="300" cy="300" r="48" fill="#FACC15"/>
+</svg>

@@ -1,0 +1,23 @@
+// Advanced demo: user-defined function + RGB + nested transformations.
+canvas(600, 600);
+background(rgb(15, 23, 42));
+
+fn petal(size: int, tone: color) {
+    rect(-15, -size, 30, size, tone);
+    circle(0, -size, 15, tone);
+}
+
+let angle = 0;
+while (angle < 360) {
+    translate(300, 300) {
+        rotate(angle) {
+            scale(1.2, 1.0) {
+                petal(145, rgb(236, 72, 153));
+            }
+        }
+    }
+    angle = angle + 30;
+}
+
+circle(300, 300, 48, rgb(250, 204, 21));
+save("flower.svg");
