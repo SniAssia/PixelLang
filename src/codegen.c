@@ -2,9 +2,10 @@
 #include "semantic.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-typedef struct { FILE *out; unsigned temp; int depth; } Writer;
+typedef struct { FILE *out; unsigned temp; int depth; int failed; } Writer;
 static void indent(Writer *w){for(int i=0;i<w->depth;i++)fputs("    ",w->out);}
 static const char *ctype(Type t){switch(t){case TYPE_INT:return "int32_t";case TYPE_BOOL:return "int";case TYPE_COLOR:return "uint32_t";case TYPE_FLOAT:return "double";default:return "int";}}
 static void argname(FILE *f,unsigned id){fprintf(f,"px_t_%u",id);}
@@ -49,18 +50,42 @@ static unsigned expr(Writer *w,const Expr *e){
     }
     return expression_result(w,TYPE_INT,"px_t_%u + px_t_%u",a,b);
 }
+static void function_call(Writer *w,const Stmt *s){
+    size_t count=0,i=0;
+    unsigned *ids=NULL;
+    for(const ExprList *p=s->args;p;p=p->next){
+        if(count==SIZE_MAX/sizeof(*ids)){
+            fputs("pixellang: function call argument list is too large\n",stderr);
+            w->failed=1;return;
+        }
+        count++;
+    }
+    if(count){
+        ids=malloc(count*sizeof(*ids));
+        if(!ids){
+            fputs("pixellang: out of memory while generating function call\n",stderr);
+            w->failed=1;return;
+        }
+    }
+    /* Emit each complete argument before the next; save its actual result ID. */
+    for(const ExprList *p=s->args;p;p=p->next)ids[i++]=expr(w,p->expr);
+    indent(w);fprintf(w->out,"px_fn_%u(",s->function->id);
+    for(size_t j=0;j<count;j++){if(j)fputs(", ",w->out);argname(w->out,ids[j]);}
+    fputs(");\n",w->out);
+    free(ids);
+}
 static void statements(Writer *w,const Stmt *seq){
-    for(const Stmt *s=seq;s;s=s->next){
+    for(const Stmt *s=seq;s&&!w->failed;s=s->next){
         unsigned ids[5]={0};int i=0;unsigned v=0;
         switch(s->kind){
         case ST_FN:break;
         case ST_LET:v=expr(w,s->args->expr);indent(w);fprintf(w->out,"%s ",ctype(s->symbol->type));varname(w->out,s->symbol);fprintf(w->out," = px_t_%u;\n",v);break;
         case ST_ASSIGN:v=expr(w,s->args->expr);indent(w);varname(w->out,s->symbol);fprintf(w->out," = px_t_%u;\n",v);break;
-        case ST_CIRCLE:case ST_RECT:case ST_LINE:case ST_CALL:{
+        case ST_CALL:function_call(w,s);break;
+        case ST_CIRCLE:case ST_RECT:case ST_LINE:{
             for(ExprList *p=s->args;p&&i<5;p=p->next)ids[i++]=expr(w,p->expr);
             indent(w);
-            if(s->kind==ST_CALL)fprintf(w->out,"px_fn_%u(",s->function->id);
-            else fprintf(w->out,"%s(",s->kind==ST_CIRCLE?"px_svg_circle":s->kind==ST_RECT?"px_svg_rect":"px_svg_line");
+            fprintf(w->out,"%s(",s->kind==ST_CIRCLE?"px_svg_circle":s->kind==ST_RECT?"px_svg_rect":"px_svg_line");
             for(int j=0;j<i;j++){if(j)fputs(", ",w->out);argname(w->out,ids[j]);}
             fputs(");\n",w->out);break;}
         case ST_BLOCK:indent(w);fputs("{\n",w->out);w->depth++;statements(w,s->body);w->depth--;indent(w);fputs("}\n",w->out);break;
@@ -97,6 +122,7 @@ int codegen_emit(const Program *p,FILE *output){
     if(p->functions)fputc('\n',output);
     for(FunctionSymbol *f=p->functions;f;f=f->next){signature(&w,f);fputs(" {\n",output);
         w.depth=1;indent(&w);fputs("px_call_enter();\n",output);statements(&w,f->definition->body);
+        if(w.failed)return 1;
         indent(&w);fputs("px_call_leave();\n",output);fputs("}\n\n",output);
     }
     fputs("int main(void) {\n",output);w.depth=1;
@@ -104,6 +130,7 @@ int codegen_emit(const Program *p,FILE *output){
     indent(&w);fprintf(output,"px_svg_begin(px_t_%u, px_t_%u);\n",wd,ht);
     if(p->background){unsigned bg=expr(&w,p->background);indent(&w);fprintf(output,"px_svg_background(px_t_%u);\n",bg);}
     statements(&w,p->body);
+    if(w.failed)return 1;
     indent(&w);fputs("px_svg_save(",output);quote_c(output,p->save_path);fputs(");\n",output);
     indent(&w);fputs("return 0;\n}\n",output);
     return ferror(output)?1:0;

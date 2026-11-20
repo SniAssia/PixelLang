@@ -1,6 +1,8 @@
 .DEFAULT_GOAL := all
 CC ?= cc
 FLEX ?= flex
+# Source files are noninteractive; avoid Flex's isatty(fileno(...)) probe.
+FLEXFLAGS ?= --never-interactive
 BISON ?= bison
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
@@ -31,7 +33,7 @@ build/parser.tab.h: build/parser.tab.c
 	@test -f $@
 
 build/lex.yy.c: src/lexer.l build/parser.tab.h | build
-	$(FLEX) -o $@ $<
+	$(FLEX) $(FLEXFLAGS) -o $@ $<
 
 build/parser.tab.o: build/parser.tab.c include/ast.h include/parser_api.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
@@ -42,7 +44,9 @@ build/lex.yy.o: build/lex.yy.c build/parser.tab.h include/ast.h include/parser_a
 build/%.o: src/%.c include/ast.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-pixellang: $(FRONT_OBJS) $(CORE_OBJS) build/main.o
+build/ast_dot.o build/main.o: include/ast_dot.h
+
+pixellang: $(FRONT_OBJS) $(CORE_OBJS) build/ast_dot.o build/main.o
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
 build/svg_runtime.o: runtime/svg_runtime.c runtime/svg_runtime.h | build
