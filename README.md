@@ -7,7 +7,8 @@ A small statically typed drawing language that compiles `.pxl` source into **C11
 - A C11 compiler (`cc`, Clang or GCC)
 - **GNU Flex** (scanner generator)
 - **GNU Bison** (LALR parser generator)
-- Python 3 *only for the optional integration test runner* (the actual compiler uses no Python)
+- Python 3 *only for the optional integration test runner* (compiler, execution driver and preview are native C)
+- For the separate preview viewer: GTK 3 and librsvg >= 2.52 development packages, plus `pkg-config`
 
 macOS with Homebrew:
 
@@ -25,6 +26,29 @@ sudo apt-get install build-essential flex bison python3
 
 ## Build and run
 
+For submission and the normal desktop workflow, **`make preview` is the primary build command**. It builds both PixelLang and its dedicated native artwork viewer. In WSL Ubuntu:
+
+```sh
+sudo apt-get install pkg-config libgtk-3-dev librsvg2-dev
+make preview
+./pixellang examples/flower.pxl
+```
+
+The default command generates C, compiles it with GCC (or Clang if GCC is unavailable), executes the generated program, saves its SVG, and opens **PixelLang Preview**. Resize the window to fit the artwork; close it or press Escape to finish. The viewer uses GTK 3 and librsvg directly, with no Python GUI or rendering dependency. WSL needs a working WSLg display; native Windows process launching is not implemented.
+
+`make` deliberately remains the compiler-only build for headless use. It does not build the viewer; use `--no-preview` to execute without one, or `-o OUTPUT.c` to generate C only. No GUI packages are needed:
+
+```sh
+make
+./pixellang examples/flower.pxl --no-preview
+```
+
+Both run modes execute the generated program in the current working directory. `save("flower.svg")` therefore writes `./flower.svg`, regardless of the source filename or its directory. Absolute save paths remain absolute, and relative subdirectories must already exist. The actual `Program.save_path` determines the viewer's input. Generated C and the executable use a private temporary directory (`TMPDIR`, or `/tmp`) and are removed after execution; SVG artwork is retained.
+
+Use `CC=clang ./pixellang examples/flower.pxl --no-preview` to select a compiler. `CC` is a single executable name or path, not a shell command such as `ccache gcc`. Compilation always includes `-std=c11 -O2 -Wall -Wextra -Wpedantic`. Compilation, execution and preview use argument vectors through POSIX process APIs, without constructing shell commands. Resource lookup uses the compiler executable's directory, so retain `runtime/` and `build/pixellang-preview` beside that directory when moving a build.
+
+An explicit `-o` preserves the original C-only workflow: it never executes or opens a preview. `-o` and `--no-preview` cannot be combined. For example:
+
 ```sh
 make check-course-tools
 make
@@ -34,12 +58,20 @@ cc -std=c11 -O2 -Wall -Wextra -Wpedantic build/flower.c runtime/svg_runtime.c -I
 (cd build && ./flower)
 ```
 
-The output is `build/flower.svg`. The SVG filename is controlled by the source program's final `save("...")` statement; the `-o` argument names the *generated C file*, not the artwork. The parent directory of the generated C path must already exist.
+In this explicit C-only example, the separate executable runs from `build/`, so the artwork is `build/flower.svg`. The SVG filename is controlled by the source program's final `save("...")` statement; the `-o` argument names the *generated C file*, not the artwork. The parent directory of the generated C path must already exist.
+
+Exit status is `0` for success, `1` for frontend/C-generation/native-compilation/execution failures, `2` for invalid arguments, and `3` when artwork was generated but preview failed. The preview launches only after successful execution. If the viewer is missing, the display is unavailable, or rendering fails, the CLI reports a preview failure and the saved SVG path; it preserves the SVG and suggests `--no-preview`. The command waits until the viewer closes. Existing runtime diagnostics and validation remain active.
+
+During native compilation, execution, and preview, SIGINT and SIGTERM are consumed synchronously by the driver. It forwards the interruption to its owned child process group, allows up to two seconds for termination, then force-stops that group if needed. The leader is reaped before temporary C, executable and directory cleanup. Interruption returns `130` for SIGINT or `143` for SIGTERM; final SVG output is retained. SIGKILL cannot be intercepted, so forcibly killing the driver that way can leave temporary files.
+
+Before publishing C or DOT, the CLI rejects conflicting input, C, DOT and SVG destinations. Checks account for relative/absolute spellings, `.`/`..`, existing hardlinks, symlinks, and a dangling final symlink to a new output. C-only `-o` commands also validate the declared SVG destination against those protected paths. These checks assume paths are not concurrently changed by another process.
 
 ```sh
 make demo          # circle.svg, pattern.svg, grid.svg, flower.svg
 make test          # run Python-based integration tests on the native compiler
 make test-backend  # exercise C AST/semantic/emitter/runtime without Flex/Bison
+make preview       # build compiler plus the separate native viewer
+make test-preview  # optional native viewer tests
 make clean
 ```
 
@@ -67,6 +99,8 @@ Run each command after the previous one succeeds. In particular, finish `make cl
 The Makefile uses Flex's `--never-interactive` option because the CLI reads source files. Flex would otherwise probe terminal input with `isatty(fileno(...))`. `fileno` is a POSIX interface whose declaration may be hidden in strict ISO C11 mode. Disabling the unnecessary probe removes that dependency without suppressing diagnostics or adding platform-specific declarations. See the [Flex explanation](https://westes.github.io/flex/manual/Why-do-flex-scanners-call-fileno-if-it-is-not-ANSI-compatible_003f.html). Override `FLEX` to select another installed Flex executable; changing `FLEXFLAGS` requires regenerating the scanner with `make clean` followed by `make`.
 
 The compiler, demo-generated C and backend-generated C are built with `-Wall -Wextra -Wpedantic` by default. The Python integration suite also compiles generated C with those warnings enabled. The extra `-Werror=implicit-function-declaration` in the clean-build check turns a missing function declaration into a failure. Bison can still report the existing unused precedence declarations for `ELSE` and `IF_WITHOUT_ELSE`.
+
+`make`, `make test` and `make test-backend` do not query or link GTK/librsvg. For optional viewer verification, install `xvfb` and `xdotool`, then run `make test-preview`. Its Xvfb check exercises the default CLI, inspects actual window pixels before and after resizing, and closes the window; other checks verify malformed SVG handling and SVG preservation when no display is available. Python drives these tests only; the program, viewer, and pixel probe are native C.
 
 ## Optional AST visualization
 
@@ -133,6 +167,8 @@ See `examples/` for other full programs. See `docs/language.md`, `docs/grammar.m
 | `src/semantic.c` | Scoped variables, type checking, function signatures and parameter checks |
 | `src/codegen.c` | C11 generation with explicit evaluation order and short-circuit logic |
 | `src/main.c` | `./pixellang INPUT -o OUTPUT` CLI with atomic file replacement |
+| `include/runner.h`, `src/runner.c` | Native C compilation/execution and optional viewer launch |
+| `tools/preview.c` | Separate native GTK 3/librsvg SVG viewer |
 | `runtime/svg_runtime.c` | SVG output, transformations, colors, checked arithmetic, runtime guards |
 | `tests/test_native.py` | Full source-to-SVG tests (runs after `make`) |
 | `tests/backend_fixture.c` | C AST-to-SVG smoke test independent of scanner/parser tools |
@@ -150,6 +186,6 @@ See `examples/` for other full programs. See `docs/language.md`, `docs/grammar.m
 
 ## Validation status
 
-The current working tree was verified in an isolated WSL Ubuntu build with Flex 2.6.4, Bison 3.8.2, GCC 13.3.0, GNU Make 4.3 and Python 3.12.3. A clean build passed with `-Werror=implicit-function-declaration`; `make test` passed all 44 unittest methods, `make test-backend` passed, and `make demo` generated all four example SVGs. AST rendering was checked with a temporary extracted Graphviz renderer reporting version 2.43.0, without installing system packages. Re-run the commands above after changes; these results do not cover every platform or possible input.
+Verification uses WSL Ubuntu with Flex 2.6.4, Bison 3.8.2, GCC 13.3.0, GNU Make 4.3 and Python 3.12.3. The headless suite has 56 tests, including twelve native execution-driver tests; the optional Graphviz rendering test requires `dot` on PATH. Separate native viewer checks use GTK 3.24.41 and librsvg 2.58.0, including actual Xvfb window pixels, resizing, closing, and unavailable-display errors. Re-run the commands above after changes; these checks do not cover every platform or possible input.
 
 No Python-based compiler fallback is included: the CLI and compiler implementation are C; Flex and Bison are required by `make`.

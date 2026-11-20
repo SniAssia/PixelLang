@@ -5,6 +5,7 @@ FLEX ?= flex
 FLEXFLAGS ?= --never-interactive
 BISON ?= bison
 PYTHON ?= python3
+PKG_CONFIG ?= pkg-config
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude -Iruntime -Ibuild
 LDLIBS ?= -lm
@@ -12,9 +13,19 @@ LDLIBS ?= -lm
 CORE_OBJS = build/ast.o build/semantic.o build/codegen.o
 FRONT_OBJS = build/parser.tab.o build/lex.yy.o
 
-.PHONY: all check-tools check-course-tools clean test test-backend demo help
+.PHONY: all check-tools check-course-tools clean test test-backend preview test-preview demo help
 
 all: check-tools pixellang
+
+# GUI packages are queried only when explicitly building the separate viewer.
+preview: all build/pixellang-preview
+
+build/pixellang-preview: tools/preview.c | build
+	@$(PKG_CONFIG) --exists gtk+-3.0 'librsvg-2.0 >= 2.52' || { echo 'Native preview needs pkg-config, GTK 3 and librsvg >= 2.52 development packages' >&2; exit 1; }
+	$(CC) $(CFLAGS) $$($(PKG_CONFIG) --cflags gtk+-3.0 librsvg-2.0) $< $$($(PKG_CONFIG) --libs gtk+-3.0 librsvg-2.0) -lm -o $@
+
+test-preview: preview
+	$(PYTHON) tests/preview_checks.py
 
 check-tools:
 	@command -v $(CC) >/dev/null || { echo 'Missing a C compiler' >&2; exit 1; }
@@ -45,8 +56,11 @@ build/%.o: src/%.c include/ast.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 build/ast_dot.o build/main.o: include/ast_dot.h
+build/runner.o build/main.o: include/runner.h
+build/runner.o: include/codegen.h
+build/main.o build/runner.o build/paths.o: include/paths.h
 
-pixellang: $(FRONT_OBJS) $(CORE_OBJS) build/ast_dot.o build/main.o
+pixellang: $(FRONT_OBJS) $(CORE_OBJS) build/ast_dot.o build/paths.o build/runner.o build/main.o
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
 build/svg_runtime.o: runtime/svg_runtime.c runtime/svg_runtime.h | build
@@ -71,7 +85,7 @@ test-backend: build/backend_fixture build/backend_negative build/svg_runtime.o
 	@echo 'Native C AST, semantic analysis, code generation and SVG runtime: PASS'
 
 test: all
-	$(PYTHON) tests/test_native.py
+	$(PYTHON) -m unittest discover -s tests -p 'test_*.py' -v
 
 demo: all
 	@set -eu; for name in circle pattern grid flower; do \
@@ -85,4 +99,4 @@ clean:
 	rm -rf build pixellang
 
 help:
-	@printf '%s\n' 'make           Build Flex+Bison+C compiler' 'make test      Full compiler, runtime and SVG integration tests' 'make test-backend   Check C backend without Flex/Bison' 'make demo      Generate SVG examples' 'make clean     Remove generated files'
+	@printf '%s\n' 'make           Build headless Flex+Bison+C compiler' 'make preview   Build compiler and native GTK/librsvg viewer' 'make test      Full compiler, runtime and SVG integration tests' 'make test-preview   Verify native preview (Xvfb and xdotool for GUI checks)' 'make test-backend   Check C backend without Flex/Bison' 'make demo      Generate SVG examples' 'make clean     Remove generated files'

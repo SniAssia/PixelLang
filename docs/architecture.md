@@ -21,6 +21,9 @@ C compiler (cc or gcc)
     | links with runtime/svg_runtime.c
     v
 Executable: emits SVG file specified by save(...)
+    | default run mode only, after successful execution
+    v
+Separate GTK 3/librsvg viewer: tools/preview.c
 ```
 
 ### Ownership
@@ -30,6 +33,7 @@ Executable: emits SVG file specified by save(...)
 - The code generator never writes generated C until semantic analysis completes successfully. A staged file is renamed to the chosen `-o` destination only after it has been written and closed.
 - All C symbols use generated IDs (`px_v_1`, `px_fn_1`, `px_t_1`) to avoid accidental collisions with names in the user language or the C standard library.
 - Function prototypes are emitted before definitions, enabling forward calls.
+- Explicit `-o` stops after C generation. Without `-o`, the native runner writes temporary C, invokes GCC/Clang and the generated executable through argument vectors, and preserves the caller's working directory. It resolves the viewer's SVG path from `Program.save_path`. `--no-preview` stops after execution; otherwise the driver waits for the separate viewer. GTK/librsvg are linked only into that viewer. Preview failures return status 3 and preserve the SVG.
 - `ast_dot_emit()` traverses the parsed AST through const pointers before semantic analysis. It emits deterministic numbered nodes and labeled edges without changing AST ownership or following symbol links. DOT is a diagnostic side output; it is never an input to semantic analysis or code generation. The CLI stages the DOT file and publishes it only after successful writes and close. Semantic errors can leave a complete syntax-tree export while still rejecting C generation.
 - C expression temporaries enforce strict left-to-right evaluation. `&&` and `||` are specially emitted as guarded statement sequences. This is important because arithmetic can fail at runtime.
 - Transform blocks map to nested SVG `<g transform="..."> ... </g>` elements. The runtime validates balanced groups and the input geometry.

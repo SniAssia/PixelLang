@@ -3,3 +3,9 @@
 /pixellang.exe
 __pycache__/
 *.py[cod]
+
+# Root-level outputs of the bundled demos; keep SVG assets elsewhere trackable.
+/circle.svg
+/pattern.svg
+/grid.svg
+/flower.svg

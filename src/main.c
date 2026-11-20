@@ -4,28 +4,20 @@
 #include "codegen.h"
 #include "parser_api.h"
 #include "semantic.h"
+#include "runner.h"
+#include "paths.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
-static void usage(const char *name){fprintf(stderr,"Usage: %s INPUT.pxl -o OUTPUT.c [--ast-dot OUTPUT.dot]\n",name);}
-/* Compare existing files and equivalent spellings of not-yet-created files. */
-static int same_path(const char *a,const char *b){
-    if(!strcmp(a,b))return 1;
-    struct stat sa,sb;
-    if(!stat(a,&sa)&&!stat(b,&sb)&&sa.st_dev==sb.st_dev&&sa.st_ino==sb.st_ino)return 1;
-    char *acopy=strdup(a),*bcopy=strdup(b);
-    if(!acopy||!bcopy){free(acopy);free(bcopy);fputs("pixellang: out of memory\n",stderr);return -1;}
-    char *aslash=strrchr(acopy,'/'),*bslash=strrchr(bcopy,'/');
-    const char *aname=aslash?aslash+1:acopy,*bname=bslash?bslash+1:bcopy;
-    const char *aparent=".",*bparent=".";
-    if(aslash){*aslash='\0';aparent=aslash==acopy?"/":acopy;}
-    if(bslash){*bslash='\0';bparent=bslash==bcopy?"/":bcopy;}
-    int same=!strcmp(aname,bname)&&!stat(aparent,&sa)&&!stat(bparent,&sb)&&
-             sa.st_dev==sb.st_dev&&sa.st_ino==sb.st_ino;
-    free(acopy);free(bcopy);return same;
+static void usage(const char *name){fprintf(stderr,"Usage: %s INPUT.pxl [-o OUTPUT.c | --no-preview] [--ast-dot OUTPUT.dot]\n",name);}
+static int conflict(const char *a,const char *b,const char *kind){
+    if(!a||!b)return 0;
+    int same=paths_same(a,b);
+    if(same<0){perror("pixellang: resolving output paths");return 1;}
+    if(same)fprintf(stderr,"pixellang: %s output path conflicts with protected input or output\n",kind);
+    return same;
 }
 static int export_ast(const Program *p,const char *path){
     size_t length=strlen(path);
@@ -50,8 +42,10 @@ static int export_ast(const Program *p,const char *path){
 }
 int main(int argc,char **argv){
     const char *input=NULL,*output=NULL,*dot=NULL;
+    int no_preview=0;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"-o") && i+1<argc){output=argv[++i];}
+        else if(!strcmp(argv[i],"--no-preview")){no_preview=1;}
         else if(!strcmp(argv[i],"--ast-dot")){
             if(dot||i+1>=argc||argv[i+1][0]=='-'||!argv[i+1][0]){usage(argv[0]);return 2;}
             dot=argv[++i];
@@ -59,17 +53,18 @@ int main(int argc,char **argv){
         else if(argv[i][0]=='-'||input){usage(argv[0]);return 2;}
         else input=argv[i];
     }
-    if(!input||!output){usage(argv[0]);return 2;}
-    if(dot){
-        int input_conflict=same_path(dot,input),output_conflict=same_path(dot,output);
-        if(input_conflict<0||output_conflict<0)return 1;
-        if(input_conflict||output_conflict){fputs("pixellang: AST output path conflicts with input or C output\n",stderr);return 2;}
-    }
+    if(!input||(output&&no_preview)){usage(argv[0]);return 2;}
+    if(conflict(output,input,"C")||conflict(dot,input,"AST")||conflict(dot,output,"AST"))return 2;
     FILE *in=fopen(input,"rb");if(!in){perror(input);return 1;}
     Program *p=NULL;int status=parse_file(in,input,&p);if(fclose(in)!=0){perror(input);status=1;}
     if(status||!p){program_free(p);return 1;}
+    if(conflict(p->save_path,input,"SVG")||conflict(p->save_path,output,"SVG")||
+       conflict(p->save_path,dot,"SVG")){
+        program_free(p);return 2;
+    }
     if(dot&&export_ast(p,dot)){program_free(p);return 1;}
     if(semantic_analyze(p,input)){program_free(p);return 1;}
+    if(!output){status=run_program(p,argv[0],!no_preview);program_free(p);return status;}
     size_t n=strlen(output)+20;char *stage=malloc(n);if(!stage){program_free(p);fputs("out of memory\n",stderr);return 1;}
     snprintf(stage,n,"%s.tmpXXXXXX",output);
     int fd=mkstemp(stage);if(fd<0){perror(output);free(stage);program_free(p);return 1;}
