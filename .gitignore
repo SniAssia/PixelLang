@@ -1,0 +1,5 @@
+/build/
+/pixellang
+/pixellang.exe
+__pycache__/
+*.py[cod]

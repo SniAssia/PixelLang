@@ -129,6 +129,31 @@ class NativePixelLang(unittest.TestCase):
                 self.assertRegex(result.stderr,r'sample\.pxl:\d+:\d+:')
                 self.assertFalse(target.exists())
 
+    def test_block_comment_closures(self):
+        for comment in ['/* hello */', '/* hello **/', '/***/',
+                        '/* hello *****/', '/* first\n ** second\n***/']:
+            with self.subTest(comment=comment):
+                result,target=self.compile(comment+'canvas(100,100);save("a.svg");')
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertTrue(target.exists())
+
+    def test_block_comment_resumes_scanning(self):
+        result,target=self.compile('/***/@canvas(100,100);save("a.svg");')
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('sample.pxl:1:6: lexical error: unexpected character',result.stderr)
+        self.assertFalse(target.exists())
+
+    def test_unterminated_block_comment_location(self):
+        for source,location in [('/* unterminated','1:1'),
+                                ('/* unterminated **','1:1'),
+                                ('\n  /* unterminated\n **','2:3')]:
+            with self.subTest(source=source):
+                result,target=self.compile(source)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn('sample.pxl:'+location+
+                              ': lexical error: unterminated block comment',result.stderr)
+                self.assertFalse(target.exists())
+
     def test_atomic_output_on_failure(self):
         result,target=self.compile('canvas(100,100);save("x.svg");')
         self.assertEqual(result.returncode,0,result.stderr)

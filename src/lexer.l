@@ -70,7 +70,7 @@ ID [a-zA-Z_][a-zA-Z0-9_]*
 "/*"                { comment_line=yylloc.first_line;comment_col=yylloc.first_column;BEGIN(COMMENT); }
 <COMMENT>"*/"       { BEGIN(INITIAL); }
 <COMMENT>[^*\n]+    { }
-<COMMENT>"*"+[^*/\n]* { }
+<COMMENT>"*"[^*/\n]* { }
 <COMMENT>\n         { }
 <COMMENT><<EOF>>    { lexer_error((Location){comment_line,comment_col},"unterminated block comment");return INVALID; }
 "\""[^\"\\\r\n]*"\""   { yylval.string=string_value(yytext+1,yyleng-2);return STRING; }
