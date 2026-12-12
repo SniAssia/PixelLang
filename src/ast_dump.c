@@ -1,0 +1,10 @@
+/* Stable, human-readable AST view for PixelLang Studio. */
+#include "ast.h"
+#include <stdio.h>
+static void pad(FILE *out,int d){for(int i=0;i<d;i++)fputs("  ",out);}
+static const char *expr_name[] = {"Int","Float","Bool","Color","Variable","RGB","Unary","Binary","String","Call","Array","Index","Field"};
+static const char *stmt_name[] = {"Let","Assign","Circle","Rect","Line","Call","Block","If","While","Function","Rotate","Scale","Translate","Group","Return","For","IndexAssign","Struct","FieldAssign"};
+static const char *op_name[]={"-","!","+","-","*","/","%","==","!=","<","<=",">",">=","&&","||"};
+static void ex(FILE *out,const Expr *e,int d){if(!e)return;pad(out,d);fprintf(out,"%s",expr_name[e->kind]);if(e->name)fprintf(out," %s",e->name);if(e->kind==EX_INT||e->kind==EX_BOOL)fprintf(out," %d",e->integer);if(e->kind==EX_FLOAT)fprintf(out," %.8g",e->floating);if(e->kind==EX_COLOR)fprintf(out," #%06X",(unsigned)e->integer);if(e->kind==EX_BINARY||e->kind==EX_UNARY)fprintf(out," %s",op_name[e->op]);fprintf(out," : %s [%d:%d]\n",type_name(e->type),e->loc.line,e->loc.column);ex(out,e->left,d+1);ex(out,e->right,d+1);for(ExprList *a=e->args;a;a=a->next)ex(out,a->expr,d+1);}
+static void st(FILE *out,const Stmt *s,int d){for(;s;s=s->next){pad(out,d);fprintf(out,"%s%s%s [%d:%d]\n",stmt_name[s->kind],s->name?" ":"",s->name?s->name:"",s->loc.line,s->loc.column);for(Param *p=s->params;p;p=p->next){pad(out,d+1);fprintf(out,"Parameter %s : %s\n",p->name,p->type_name);}if(s->return_type){pad(out,d+1);fprintf(out,"Returns %s\n",s->return_type);}if(s->init)st(out,s->init,d+1);for(ExprList *a=s->args;a;a=a->next)ex(out,a->expr,d+1);st(out,s->body,d+1);if(s->step)st(out,s->step,d+1);if(s->otherwise){pad(out,d+1);fputs("Else\n",out);st(out,s->otherwise,d+2);}}}
+void ast_dump(const Program *p,FILE *out){fputs("Program\n  Canvas\n",out);ex(out,p->width,2);ex(out,p->height,2);if(p->background){fputs("  Background\n",out);ex(out,p->background,2);}st(out,p->body,1);fprintf(out,"  Save %s\n",p->save_path);}

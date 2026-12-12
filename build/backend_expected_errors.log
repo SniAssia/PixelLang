@@ -1,0 +1,5 @@
+undeclared.pxl:1:1: semantic error: undeclared variable 'missing'
+duplicate.pxl:1:1: semantic error: duplicate declaration 'x' in this scope
+wrongtype.pxl:1:1: semantic error: cannot assign color to int
+scope.pxl:1:1: semantic error: undeclared variable 'hidden'
+radius.pxl:1:1: semantic error: expected int, got float

@@ -1,0 +1,58 @@
+canvas(760, 500);
+background(rgb(16, 24, 38));
+
+// A reusable, statically typed graphical record.
+struct Star {
+    center: point;
+    radius: int;
+    tone: color;
+}
+fn draw_star(s: Star) {
+    circle(s.center.x, s.center.y, s.radius, s.tone);
+}
+fn wave(x: int): int {
+    return 320 + to_int(34.0 * sin(to_float(x) / 45.0));
+}
+
+// Deterministic procedural stars.
+seed(42);
+for (let i = 0; i < 90; i = i + 1) {
+    let s = Star(point(random(12, 748), random(12, 295)), random(1, 3), rgb(183, 214, 233));
+    opacity(0.65) { draw_star(s); }
+}
+
+// A vector planet with gradient, rings and an outline.
+shadow(0, 6, 8, BLACK) {
+    gradient(rgb(94, 222, 184), rgb(38, 92, 139), 65) {
+        circle(525, 180, 103, BLUE);
+    }
+}
+translate(525, 180) {
+    rotate(-22) {
+        stroke(rgb(166, 235, 226), 4) { arc(0, 0, 132, 8, 172, WHITE); }
+        stroke(rgb(111, 178, 214), 2) { arc(0, 0, 144, 8, 172, WHITE); }
+    }
+}
+
+// A moving satellite. The static SVG remains editable.
+translate(525, 180) {
+    spin(0, 360, 12) {
+        circle(0, -135, 8, ORANGE);
+    }
+}
+
+// Mountain silhouettes and a smooth wave.
+polygon([0, 385, 118, 265, 218, 389, 332, 245, 488, 385, 650, 290, 760, 394, 760, 500, 0, 500], rgb(29, 48, 69));
+path("M0 420 C160 340 250 475 410 403 S620 385 760 420 L760 500 L0 500 Z", rgb(37, 78, 90));
+stroke(rgb(113, 232, 195), 2) {
+    bezier(0, 420, 160, 340, 250, 475, 410, 403, WHITE);
+}
+let values = [0, 0, 0, 0];
+for (let i = 0; i < len(values); i = i + 1) {
+    values[i] = wave(i * 70);
+    circle(50 + i * 70, values[i], 3, CYAN);
+}
+text("PIXELLANG", 36, 70, 38, WHITE);
+text("PROGRAMMABLE GRAPHICS", 38, 96, 16, rgb(113, 232, 195));
+text("A native compiler for creative code", 38, 462, 19, WHITE);
+save("showcase.svg");

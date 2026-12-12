@@ -1,0 +1,4 @@
+canvas(100, 100);
+let r = 10;
+let r = 20;
+save("invalid.svg");
