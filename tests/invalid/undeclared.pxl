@@ -1,3 +1,0 @@
-canvas(100, 100);
-circle(not_declared, 20, 5, RED);
-save("invalid.svg");

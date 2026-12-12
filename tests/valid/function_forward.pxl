@@ -1,6 +1,0 @@
-canvas(100, 100);
-flower(50, rgb(20, 80, 200));
-fn flower(x: int, p: color) {
-    circle(x, 40, 12, p);
-}
-save("forward.svg");
