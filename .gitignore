@@ -1,0 +1,16 @@
+# Native compiler and build products
+/build/
+/pixellang
+/pixellang.exe
+
+# Drawings rendered from the repository root
+/*.svg
+
+# Python environment and bytecode
+/.venv/
+__pycache__/
+*.pyc
+
+# Local environment settings
+.env
+.env.local
